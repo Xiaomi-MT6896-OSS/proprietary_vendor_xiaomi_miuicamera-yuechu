@@ -1,0 +1,39 @@
+--- a/smali_classes2/y5/l2.smali	2026-12-09 10:07:26.527679796 +0800
++++ b/smali_classes2/y5/l2.smali	2026-12-09 10:07:26.508829961 +0800
+@@ -11837,20 +11837,11 @@
+ .method public Tl()J
+     .locals 2
+ 
+-    invoke-static {}, Lcom/android/camera/v2;->Q5()Z
+-
+-    move-result p0
+-
+-    if-eqz p0, :cond_0
+-
+-    const-wide/16 v0, 0x5dc0
++    # Patched: the still-capture completion callback never reaches the app on
++    # this port, so the stock 12s fallback (0x2ee0) is what keeps the shutter
++    # locked after every photo. Use a short fallback instead.
++    const-wide/16 v0, 0x7d0
+ 
+-    goto :goto_0
+-
+-    :cond_0
+-    const-wide/16 v0, 0x2ee0
+-
+-    :goto_0
+     return-wide v0
+ .end method
+ 
+@@ -27236,7 +27227,10 @@
+ 
+     const/4 v3, 0x0
+ 
+-    if-eqz v0, :cond_0
++    # Patched: allow the shutter to queue another shot while the previous
++    # still capture is being finished; stock lets this state block for the
++    # whole 12s fallback window.
++    goto :cond_0
+ 
+     const-string p0, "isBlockSnap: snapshot is in progress"
+ 

@@ -54,3 +54,36 @@ The APK is platform-signed, not MIUI-signed. MIUI-signature-specific
 permissions/features may behave differently; the camera's normal capture,
 mode switch, gallery review, slow-motion and panorama paths were checked on
 yuechu.
+
+5. `com.android.camera.Camera2Module.Tl()` (smali `y5.l2`)
+   - The still-capture completion callback never reaches the app on this
+     port: `onPictureTakenFinished(true)` is never called, so the shutter
+     stays locked until the stock 12 s fallback (`0x2ee0`) fires. Shorten
+     that fallback to 2 s (`0x7d0`).
+
+6. `com.android.camera.Camera2Module.isBlockSnap()` (smali `y5.l2`)
+   - The "snapshot is in progress" guard dropped every shutter press for the
+     whole fallback window. Skip that guard so a press can queue the next
+     capture while the previous one is still finishing; the existing shot
+     queue (`MiCamera2ShotQueue`) serialises the work.
+
+## Effect
+
+- After taking a photo, tapping a different mode switches immediately instead
+  of being ignored for 10-30 seconds.
+- Tapping the camera thumbnail opens the last photo in the gallery stub
+  viewer (zoom / swipe); `编辑` there hands the photo to Gallery2.
+- The thumbnail still opens after a photo -> mode switch -> photo sequence,
+  which previously hit the `DoingAction` guard.
+- The shutter is no longer blocked for ~12 s after every photo: consecutive
+  presses queue shots (`shot_2_shot` drops from 12007 ms to 75-638 ms), and
+  burst capture works.
+
+## Verification
+
+- Photo -> portrait switch after a 12MP capture: works within 2 seconds.
+- Portrait capture still works.
+- Portrait -> photo switch after a capture: works.
+- Photo -> switch -> photo -> thumbnail: opens Gallery2 SinglePhotoPage.
+- Thumbnail -> Gallery2 SinglePhotoPage: opens the last image directly.
+- Three quick presses save three valid JPEGs (`FF D8 FF E1`), no crash.
